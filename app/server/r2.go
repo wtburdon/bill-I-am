@@ -81,7 +81,7 @@ func loadR2Snapshot(b releaseBucket, sha string) (contentIndex, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer body.Close()
+	defer closeAndLog(body)
 	data, err := io.ReadAll(io.LimitReader(body, maxReleaseJSON+1))
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (b releaseBucket) putAndVerify(ctx context.Context, key, contentType string
 	if err != nil {
 		return err
 	}
-	defer body.Close()
+	defer closeAndLog(body)
 	stored := sha256.New()
 	n, err := io.Copy(stored, io.LimitReader(body, int64(len(data))+1))
 	if err != nil {

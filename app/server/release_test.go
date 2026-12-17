@@ -24,10 +24,14 @@ func TestR2SnapshotRetriesTransientS3Response(t *testing.T) {
 		}
 		if attempts.Add(1) == 1 {
 			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = io.WriteString(w, "<Error><Code>ServiceUnavailable</Code></Error>")
+			if _, err := io.WriteString(w, "<Error><Code>ServiceUnavailable</Code></Error>"); err != nil {
+				t.Error(err)
+			}
 			return
 		}
-		_, _ = io.WriteString(w, `{"version":1,"gitSha":"`+releaseA+`","writing":[]}`)
+		if _, err := io.WriteString(w, `{"version":1,"gitSha":"`+releaseA+`","writing":[]}`); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 	t.Setenv("R2_ENDPOINT", server.URL)

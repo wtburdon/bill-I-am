@@ -125,7 +125,7 @@ jobs:
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/worker-deploy.jsonl"
           npm exec -- wrangler deploy --config "$config" --autoconfig=false --tag "$GITHUB_SHA" --secrets-file "$secrets_file"
           version=$(jq -ers 'map(select(.type == "deploy") | .version_id) | last | select(test("^[0-9a-f-]{36}$"))' "$WRANGLER_OUTPUT_FILE_PATH")
-          printf 'Git SHA: `%s`\n\nWorker version: `%s`\n\nAPI image: `%s`\n' "$GITHUB_SHA" "$version" "$image" >> "$GITHUB_STEP_SUMMARY"
+          printf "Git SHA: \`%s\`\n\nWorker version: \`%s\`\n\nAPI image: \`%s\`\n" "$GITHUB_SHA" "$version" "$image" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify the active release
         env:
           SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}

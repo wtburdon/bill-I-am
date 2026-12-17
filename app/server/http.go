@@ -101,7 +101,9 @@ func writeResponse(w http.ResponseWriter, r *http.Request, status int, contentTy
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write(body)
+		if _, err := w.Write(body); err != nil {
+			log.Printf("write response: %v", err)
+		}
 	}
 }
 

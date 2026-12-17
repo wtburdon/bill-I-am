@@ -1,0 +1,46 @@
+version: "2"
+
+run:
+  modules-download-mode: readonly
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - canonicalheader
+    - durationcheck
+    - errchkjson
+    - errorlint
+    - gosec
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - thelper
+  settings:
+    errcheck:
+      check-blank: true
+      check-type-assertions: true
+    gosec:
+      # Keep file serving scoped and require a server with header timeouts.
+      includes:
+        - G111 # Serving the filesystem root via http.Dir
+        - G112 # Missing ReadHeaderTimeout
+        - G114 # HTTP helpers without configurable timeouts
+    govet:
+      enable:
+        - nilness
+        - unusedwrite
+        - waitgroup
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+
+# Report all the fixes needed on a line in one pass.
+issues:
+  uniq-by-line: false
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt
