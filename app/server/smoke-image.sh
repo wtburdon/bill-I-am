@@ -46,15 +46,15 @@ container=$(docker run --detach --publish 127.0.0.1::8080 "$image")
 origin="http://$(docker port "$container" 8080/tcp)"
 
 for ((attempt = 0; attempt < 20; attempt++)); do
-  if curl -fsS "$origin/readyz" 2>/dev/null | grep -qx ok; then
+  if curl -fsS "$origin/readyz" 2>/dev/null | grep -x ok >/dev/null; then
     break
   fi
   sleep 1
 done
-curl -fsS "$origin/readyz" | grep -qx ok
-curl -fsS "$origin/livez" | grep -qx ok
-curl -fsS -H 'Accept: text/html' "$origin/writing" | grep -Fq '<title>Backend smoke test</title>'
-curl -fsS "$origin/assets/smoke-D3Lkc82f.js" | grep -Fq 'console.log'
+curl -fsS "$origin/readyz" | grep -x ok >/dev/null
+curl -fsS "$origin/livez" | grep -x ok >/dev/null
+curl -fsS -H 'Accept: text/html' "$origin/writing" | grep -F '<title>Backend smoke test</title>' >/dev/null
+curl -fsS "$origin/assets/smoke-D3Lkc82f.js" | grep -F 'console.log' >/dev/null
 python3 - "$origin" "$context/app/content/writing" <<'PY'
 import json
 import re
