@@ -17,6 +17,12 @@ jobs:
         with:
           go-version-file: app/server/go.mod
           cache-dependency-path: app/server/go.sum
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.10
+      - name: Lint Go, workflows, shell and Dockerfile
+        # Report every failing task in one run. The command still exits nonzero.
+        run: mise run --continue-on-error lint
       - name: Test and validate
         working-directory: app/server
         run: |

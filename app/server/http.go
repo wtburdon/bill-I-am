@@ -110,7 +110,9 @@ func writeResponse(w http.ResponseWriter, r *http.Request, status int, contentTy
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write(body)
+		if _, err := w.Write(body); err != nil {
+			log.Printf("write response: %v", err)
+		}
 	}
 }
 
@@ -175,7 +177,7 @@ func (s *site) serveFile(w http.ResponseWriter, r *http.Request, name string) bo
 	if err != nil {
 		return false
 	}
-	defer file.Close()
+	defer closeAndLog(file)
 	if !allowRead(w, r) {
 		writeText(w, r, 405, "Method not allowed.\n")
 		return true

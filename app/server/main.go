@@ -50,8 +50,8 @@ func run(args []string, output io.Writer) error {
 		return err
 	}
 	if command == "validate" {
-		fmt.Fprintln(output, "Content validated.")
-		return nil
+		_, err := fmt.Fprintln(output, "Content validated.")
+		return err
 	}
 
 	var dist *os.Root
@@ -60,16 +60,23 @@ func run(args []string, output io.Writer) error {
 		if err != nil {
 			return fmt.Errorf("open client directory: %w", err)
 		}
-		defer dist.Close()
+		defer closeAndLog(dist)
 	}
 	return serve(*addr, newSite(index, dist, gitSHA), log.New(output, "", log.LstdFlags))
+}
+
+func closeAndLog(c io.Closer) {
+	if err := c.Close(); err != nil {
+		log.Printf("close %T: %v", c, err)
+	}
 }
 
 func serve(addr string, handler *site, logger *log.Logger) error {
 	signals, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	listener, err := net.Listen("tcp", addr)
+	var config net.ListenConfig
+	listener, err := config.Listen(signals, "tcp", addr)
 	if err != nil {
 		return err
 	}
