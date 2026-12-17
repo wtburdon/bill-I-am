@@ -1,0 +1,22 @@
+[tools]
+golangci-lint = "2.16.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+shellcheck = "0.12.0"
+hadolint = "2.16.1"
+
+[tasks.lint]
+description = "Check the Go backend, workflows, smoke test and Dockerfile"
+depends = ["lint:go", "lint:actions", "lint:shell", "lint:docker"]
+
+[tasks."lint:go"]
+dir = "app/server"
+run = ["golangci-lint config verify", "go mod tidy -diff", "golangci-lint run ./..."]
+
+[tasks."lint:actions"]
+run = "actionlint"
+
+[tasks."lint:shell"]
+run = "shellcheck app/server/smoke-image.sh"
+
+[tasks."lint:docker"]
+run = "hadolint app/server/Dockerfile"

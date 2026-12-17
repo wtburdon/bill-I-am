@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "oxc", "react", "jsx-a11y"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "react/rules-of-hooks": "error",
+    "react/no-array-index-key": "error",
+    "react/no-danger": "error",
+    "react/jsx-no-script-url": "error",
+    "typescript/no-explicit-any": "error"
+  },
+  "ignorePatterns": ["dist/**", "coverage/**"]
+}

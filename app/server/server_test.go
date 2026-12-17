@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -45,6 +46,19 @@ func TestInvalidContentFailsValidationAndStartup(t *testing.T) {
 	}
 }
 
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestValidateReportsWriteFailure(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "writing/.gitkeep", "")
+	err := run([]string{"validate", "-content-dir", root}, failingWriter{})
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("expected output error, got %v", err)
+	}
+}
+
 func TestWritingAPI(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "writing/zebra/index.md", strings.ReplaceAll(poem, "\n", "\r\n"))
@@ -57,8 +71,8 @@ func TestWritingAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := newSite(index, nil, "dev")
-	res := request(server, "GET", "/api/v1/writing", "")
+	server := newSite(index, "dev")
+	res := request(t, server, "GET", "/api/v1/writing", "")
 	var list []map[string]string
 	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &list) != nil || len(list) != 3 {
 		t.Fatalf("list: %d %s", res.Code, res.Body)
@@ -72,14 +86,14 @@ func TestWritingAPI(t *testing.T) {
 	if _, exists := list[1]["body"]; exists {
 		t.Errorf("unexpected body: %v", list[1])
 	}
-	detail := request(server, "GET", "/api/v1/writing/zebra", "")
+	detail := request(t, server, "GET", "/api/v1/writing/zebra", "")
 	var item map[string]string
 	if detail.Code != 200 || json.Unmarshal(detail.Body.Bytes(), &item) != nil ||
 		item["body"] != poemBody || item["summary"] != "A morning poem." ||
 		item["date"] != "2026-11-25" || item["title"] != "First Light" {
 		t.Fatalf("detail: %d %s", detail.Code, detail.Body)
 	}
-	head := request(server, "HEAD", "/api/v1/writing/zebra", "")
+	head := request(t, server, "HEAD", "/api/v1/writing/zebra", "")
 	if head.Code != detail.Code || head.Body.Len() != 0 || head.Header().Get("Cache-Control") != "no-cache" ||
 		head.Header().Get("Content-Type") != detail.Header().Get("Content-Type") ||
 		head.Header().Get("Content-Length") != detail.Header().Get("Content-Length") {
@@ -93,7 +107,7 @@ func TestWritingAPI(t *testing.T) {
 		{"GET", "/api/v1/Writing", "not_found", 404},
 		{"POST", "/api/v1/writing/zebra", "method_not_allowed", 405},
 	} {
-		res := request(server, tc.method, tc.path, "text/html")
+		res := request(t, server, tc.method, tc.path, "text/html")
 		if res.Code != tc.status || !strings.Contains(res.Body.String(), `"code":"`+tc.code+`"`) {
 			t.Errorf("%s %s: %d %s", tc.method, tc.path, res.Code, res.Body)
 		}
@@ -110,7 +124,7 @@ func TestEmptyCollection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := request(newSite(index, nil, "dev"), "GET", "/api/v1/writing", "")
+	res := request(t, newSite(index, "dev"), "GET", "/api/v1/writing", "")
 	if res.Code != 200 || strings.TrimSpace(res.Body.String()) != "[]" {
 		t.Fatalf("empty list: %d %s", res.Code, res.Body)
 	}
@@ -135,25 +149,15 @@ func TestRejectsSymlinkedPublishedFile(t *testing.T) {
 	}
 }
 
-func TestStaticRoutesAndProbes(t *testing.T) {
-	root := t.TempDir()
-	writeFixture(t, root, "index.html", "<!doctype html><title>Site</title>")
-	writeFixture(t, root, "assets/main-D3Lkc82f.js", "console.log('site')")
-	dist, err := os.OpenRoot(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer dist.Close()
-
+func TestAPIOnlyRoutesAndProbes(t *testing.T) {
 	const sha = "0123456789abcdef0123456789abcdef01234567"
-	site := newSite(nil, dist, sha)
+	site := newSite(nil, sha)
 	for _, tc := range []struct {
 		path        string
 		status      int
 		cache, body string
 	}{
-		{"/writing/first-light", 200, "no-cache", "<title>Site</title>"},
-		{"/assets/main-D3Lkc82f.js", 200, "public, max-age=31536000, immutable", "console.log"},
+		{"/writing", 404, "", ""},
 		{"/assets/missing", 404, "", ""},
 		{"/missing.js", 404, "", ""},
 		{"/api/unknown", 404, "", "not_found"},
@@ -162,20 +166,21 @@ func TestStaticRoutesAndProbes(t *testing.T) {
 		{"/readyz", 200, "", "ok"},
 		{"/api/v1/version", 200, "no-store", sha},
 	} {
-		res := request(site, "GET", tc.path, "text/html")
+		res := request(t, site, "GET", tc.path, "text/html")
 		if res.Code != tc.status || !strings.Contains(res.Body.String(), tc.body) ||
 			(tc.cache != "" && res.Header().Get("Cache-Control") != tc.cache) {
 			t.Errorf("%s: %d %v %s", tc.path, res.Code, res.Header(), res.Body)
 		}
 	}
 	site.draining.Store(true)
-	if got := request(site, "HEAD", "/readyz", ""); got.Code != 503 || got.Body.Len() != 0 {
+	if got := request(t, site, "HEAD", "/readyz", ""); got.Code != 503 || got.Body.Len() != 0 {
 		t.Errorf("draining readiness: %d %q", got.Code, got.Body)
 	}
 }
 
-func request(handler http.Handler, method, path, accept string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, nil)
+func request(t *testing.T, handler http.Handler, method, path, accept string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	req.Header.Set("Accept", accept)
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, req)
